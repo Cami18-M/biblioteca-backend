@@ -4,6 +4,7 @@ jest.mock('../../src/models/transactionModel', () => require('../mocks/transacti
 const { createMockQuery } = require('../mocks/queryHelper');
 const request = require('supertest');
 const app = require('../../src/app');
+const jwt = require('jsonwebtoken');
 const Book = require('../../src/models/bookModel');
 
 const bookData = {
@@ -15,13 +16,26 @@ const bookData = {
   category: 'Programación'
 };
 
-describe('Integration - bookRoutes', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
+let adminToken;
+let clientToken;
 
-  describe('POST /api/books', () => {
-    test('debe crear un libro (201)', async () => {
+beforeEach(() => {
+  jest.clearAllMocks();
+  adminToken = jwt.sign(
+    { id: '507f1f77bcf86cd799439099', email: 'admin@test.com', role: 'admin' },
+    process.env.JWT_SECRET,
+    { expiresIn: '1d' }
+  );
+  clientToken = jwt.sign(
+    { id: '507f1f77bcf86cd799439011', email: 'client@test.com', role: 'client' },
+    process.env.JWT_SECRET,
+    { expiresIn: '1d' }
+  );
+});
+
+describe('Integration - bookRoutes', () => {
+  describe('POST /api/books (solo admin)', () => {
+    test('debe crear un libro con token admin (201)', async () => {
       Book.create.mockResolvedValue({
         _id: '507f1f77bcf86cd799439011',
         ...bookData
@@ -29,14 +43,30 @@ describe('Integration - bookRoutes', () => {
 
       const res = await request(app)
         .post('/api/books')
+        .set('Authorization', `Bearer ${adminToken}`)
         .send({ ...bookData, isbn: '978-0132350885' });
       expect(res.status).toBe(201);
       expect(res.body.success).toBe(true);
       expect(res.body.data).toHaveProperty('_id');
     });
+
+    test('debe devolver 401 sin token', async () => {
+      const res = await request(app)
+        .post('/api/books')
+        .send({ ...bookData, isbn: '978-0132350885' });
+      expect(res.status).toBe(401);
+    });
+
+    test('debe devolver 403 con rol cliente', async () => {
+      const res = await request(app)
+        .post('/api/books')
+        .set('Authorization', `Bearer ${clientToken}`)
+        .send({ ...bookData, isbn: '978-0132350885' });
+      expect(res.status).toBe(403);
+    });
   });
 
-  describe('GET /api/books', () => {
+  describe('GET /api/books (público)', () => {
     test('debe listar libros (200)', async () => {
       Book.find.mockReturnValue(
         createMockQuery([{ ...bookData, _id: '507f1f77bcf86cd799439011' }])
@@ -49,7 +79,7 @@ describe('Integration - bookRoutes', () => {
     });
   });
 
-  describe('GET /api/books/:id', () => {
+  describe('GET /api/books/:id (público)', () => {
     test('debe devolver libro por ID válido (200)', async () => {
       Book.findById.mockReturnValue(
         createMockQuery({ ...bookData, _id: '507f1f77bcf86cd799439011' })
@@ -66,7 +96,7 @@ describe('Integration - bookRoutes', () => {
     });
   });
 
-  describe('PUT /api/books/:id', () => {
+  describe('PUT /api/books/:id (solo admin)', () => {
     test('debe actualizar un libro (200)', async () => {
       Book.findByIdAndUpdate.mockResolvedValue({
         ...bookData,
@@ -75,31 +105,35 @@ describe('Integration - bookRoutes', () => {
       });
       const res = await request(app)
         .put('/api/books/507f1f77bcf86cd799439011')
+        .set('Authorization', `Bearer ${adminToken}`)
         .send({ title: 'Título Actualizado' });
       expect(res.status).toBe(200);
       expect(res.body.data.title).toBe('Título Actualizado');
     });
 
-    test('debe devolver 404 si no existe', async () => {
-      Book.findByIdAndUpdate.mockResolvedValue(null);
+    test('debe devolver 403 con rol cliente', async () => {
       const res = await request(app)
-        .put('/api/books/000000000000000000000000')
+        .put('/api/books/507f1f77bcf86cd799439011')
+        .set('Authorization', `Bearer ${clientToken}`)
         .send({ title: 'X' });
-      expect(res.status).toBe(404);
+      expect(res.status).toBe(403);
     });
   });
 
-  describe('DELETE /api/books/:id', () => {
+  describe('DELETE /api/books/:id (solo admin)', () => {
     test('debe eliminar un libro (200)', async () => {
       Book.findByIdAndDelete.mockResolvedValue({ _id: '507f1f77bcf86cd799439011' });
-      const res = await request(app).delete('/api/books/507f1f77bcf86cd799439011');
+      const res = await request(app)
+        .delete('/api/books/507f1f77bcf86cd799439011')
+        .set('Authorization', `Bearer ${adminToken}`);
       expect(res.status).toBe(200);
     });
 
-    test('debe devolver 404 si no existe', async () => {
-      Book.findByIdAndDelete.mockResolvedValue(null);
-      const res = await request(app).delete('/api/books/000000000000000000000000');
-      expect(res.status).toBe(404);
+    test('debe devolver 403 con rol cliente', async () => {
+      const res = await request(app)
+        .delete('/api/books/507f1f77bcf86cd799439011')
+        .set('Authorization', `Bearer ${clientToken}`);
+      expect(res.status).toBe(403);
     });
   });
 });

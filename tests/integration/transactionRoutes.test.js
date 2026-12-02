@@ -17,11 +17,17 @@ const userData = {
 };
 
 let token;
+let adminToken;
 
 beforeEach(() => {
   jest.clearAllMocks();
   token = jwt.sign(
     { id: '507f1f77bcf86cd799439011', email: userData.email, role: 'client' },
+    process.env.JWT_SECRET,
+    { expiresIn: '1d' }
+  );
+  adminToken = jwt.sign(
+    { id: '507f1f77bcf86cd799439099', email: 'admin@test.com', role: 'admin' },
     process.env.JWT_SECRET,
     { expiresIn: '1d' }
   );
@@ -70,13 +76,13 @@ describe('Integration - transactionRoutes', () => {
     });
   });
 
-  describe('GET /api/transactions', () => {
-    test('debe listar préstamos del usuario autenticado (200)', async () => {
+  describe('GET /api/transactions (solo admin)', () => {
+    test('debe listar todas las transacciones con token admin (200)', async () => {
       Transaction.updateMany.mockResolvedValue({ modifiedCount: 0 });
       Transaction.find.mockReturnValue(createMockQuery([]));
       const res = await request(app)
         .get('/api/transactions')
-        .set('Authorization', `Bearer ${token}`);
+        .set('Authorization', `Bearer ${adminToken}`);
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(Array.isArray(res.body.data)).toBe(true);
@@ -85,6 +91,13 @@ describe('Integration - transactionRoutes', () => {
     test('debe devolver 401 sin token', async () => {
       const res = await request(app).get('/api/transactions');
       expect(res.status).toBe(401);
+    });
+
+    test('debe devolver 403 con rol cliente', async () => {
+      const res = await request(app)
+        .get('/api/transactions')
+        .set('Authorization', `Bearer ${token}`);
+      expect(res.status).toBe(403);
     });
   });
 

@@ -55,18 +55,35 @@ const getUserByEmail = async (email) => {
  * Actualizar un usuario por ID
  * @param {String} id - ID del usuario
  * @param {Object} updateData - Datos a actualizar
+ * @param {Object} actor - Usuario autenticado ({ id }) para evitar auto-degradación
  * @returns {Promise<Object|null>} Usuario actualizado o null
  */
-const updateUser = async (id, updateData) => {
+const updateUser = async (id, updateData, actor = {}) => {
+  // Un administrador no puede quitarse su propio rol de admin
+  if (
+    actor.id &&
+    String(actor.id) === String(id) &&
+    updateData.role &&
+    updateData.role !== 'admin'
+  ) {
+    throw createError('No puedes quitarte tu propio rol de administrador', 400);
+  }
+
   return await User.findByIdAndUpdate(id, updateData, { new: true, runValidators: true }).select('-password');
 };
 
 /**
  * Eliminar un usuario por ID
  * @param {String} id - ID del usuario
+ * @param {Object} actor - Usuario autenticado ({ id }) para evitar auto-eliminación
  * @returns {Promise<Object|null>} Usuario eliminado o null
  */
-const deleteUser = async (id) => {
+const deleteUser = async (id, actor = {}) => {
+  // Un administrador no puede eliminar su propia cuenta
+  if (actor.id && String(actor.id) === String(id)) {
+    throw createError('No puedes eliminar tu propia cuenta', 400);
+  }
+
   return await User.findByIdAndDelete(id);
 };
 

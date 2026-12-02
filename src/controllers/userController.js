@@ -71,7 +71,9 @@ const getUserByEmail = async (req, res, next) => {
 
 const updateUser = async (req, res, next) => {
   try {
-    const user = await userService.updateUser(req.params.id, req.body);
+    const user = await userService.updateUser(req.params.id, req.body, {
+      id: req.user && req.user.id
+    });
     
     if (!user) {
       return res.status(404).json({
@@ -91,7 +93,9 @@ const updateUser = async (req, res, next) => {
 
 const deleteUser = async (req, res, next) => {
   try {
-    const user = await userService.deleteUser(req.params.id);
+    const user = await userService.deleteUser(req.params.id, {
+      id: req.user && req.user.id
+    });
     
     if (!user) {
       return res.status(404).json({

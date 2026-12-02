@@ -65,6 +65,17 @@ const createTransaction = async ({ userId, bookId, dueDate } = {}) => {
     throw createError('Usuario no encontrado', 404);
   }
 
+  // Evita préstamos activos duplicados del mismo libro para el mismo usuario
+  const existingActive = await Transaction.exists({
+    user: userId,
+    book: bookId,
+    status: { $in: ['active', 'overdue'] }
+  });
+
+  if (existingActive) {
+    throw createError('El usuario ya tiene un préstamo activo de este libro', 409);
+  }
+
   const borrowDate = new Date();
 
   let due;

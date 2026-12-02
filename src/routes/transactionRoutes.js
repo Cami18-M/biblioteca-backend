@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const transactionController = require('../controllers/transactionController');
 const authMiddleware = require('../middlewares/authMiddleware');
+const adminMiddleware = require('../middlewares/adminMiddleware');
 
 // Todas las rutas transaccionales requieren un token JWT válido
 router.use(authMiddleware);
@@ -9,19 +10,19 @@ router.use(authMiddleware);
 // Rutas de préstamos bajo /api/transactions
 
 /**
- * POST /api/transactions - Registrar el préstamo de un libro
+ * GET /api/transactions - Listar TODAS las transacciones (exclusivo admin)
  */
-router.post('/', transactionController.createTransaction);
-
-/**
- * GET /api/transactions - Listar transacciones (clientes: solo las propias)
- */
-router.get('/', transactionController.getAllTransactions);
+router.get('/', adminMiddleware, transactionController.getAllTransactions);
 
 /**
  * GET /api/transactions/me - Listar los préstamos del usuario autenticado
  */
 router.get('/me', transactionController.getMyTransactions);
+
+/**
+ * POST /api/transactions - Registrar el préstamo de un libro
+ */
+router.post('/', transactionController.createTransaction);
 
 /**
  * GET /api/transactions/:id - Obtener una transacción por ID

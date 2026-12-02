@@ -33,18 +33,13 @@ const createTransaction = async (req, res, next) => {
 
 /**
  * GET /api/transactions
- * Lista las transacciones. Un cliente solo ve las propias; un admin ve todas.
+ * Lista TODAS las transacciones (activas y devueltas).
+ * Ruta protegida: solo accesible para administradores (ver transactionRoutes).
  * Filtros: status, user, book.
  */
 const getAllTransactions = async (req, res, next) => {
   try {
-    const filters = { ...req.query };
-
-    if (req.user.role !== 'admin') {
-      filters.user = req.user.id;
-    }
-
-    const transactions = await transactionService.getAllTransactions(filters);
+    const transactions = await transactionService.getAllTransactions(req.query);
 
     res.json({
       success: true,

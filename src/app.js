@@ -6,27 +6,37 @@ const errorHandler = require('./middlewares/errorMiddleware');
 
 const app = express();
 
+// Cualquier subdominio de *.onrender.com (producción, staging, previews, etc.)
+const ONRENDER_SUBDOMAIN_REGEX = /^https?:\/\/[a-zA-Z0-9-]+(?:[.][a-zA-Z0-9-]+)*[.]onrender[.]com$/;
+
 const corsOptions = {
   origin: function (origin, callback) {
-    // Allow requests with no origin (like mobile apps or curl requests)
+    // Permitir peticiones sin origen (server-to-server, curl, apps móviles)
     if (!origin) return callback(null, true);
-    
+
+    // Normalizamos sin barra final para comparar correctamente
+    const normalizedOrigin = origin.replace(/\/+$/, '');
+
+    // Lista blanca explícita (se reevalúa por petición para leer process.env.FRONTEND_URL)
     const allowedOrigins = [
-      'localhost:5173',
-      /\.onrender\.com$/,
-    ];
-    
-    if (allowedOrigins.some(pattern => {
-      if (pattern instanceof RegExp) return pattern.test(origin);
-      return pattern === origin;
-    })) {
-      return callback(null, true);
-    }
-    
-    return callback(null, true);
+      process.env.FRONTEND_URL,
+      'https://biblioteca-frontend-hd3h.onrender.com',
+      'https://biblioteca-frontend-staging.onrender.com',
+      'http://localhost:5173',
+    ]
+      .filter(Boolean)
+      .map((entry) => entry.replace(/\/+$/, ''));
+
+    const isAllowed =
+      allowedOrigins.includes(normalizedOrigin) ||
+      ONRENDER_SUBDOMAIN_REGEX.test(normalizedOrigin);
+
+    if (isAllowed) return callback(null, true);
+
+    return callback(new Error(`Origen no permitido por CORS: ${origin}`));
   },
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
 };
 
